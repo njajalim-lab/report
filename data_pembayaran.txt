@@ -1,0 +1,3 @@
+{"id":"my0gmz0i5z2by","userId":"137183","nama":"Musthofa Kemal","idPinjaman":"6571463","dpd":23,"bucket":"AdaKami","nominal":1500000,"tanggal":"2026-12-23","linkBukti":"https://www.google.com","keterangan":"Lunas","createdAt":"2026-12-23T18:22:35.202Z"}
+{"id":"my0hb2n08xs5q","userId":"353636","nama":"Ghilman Nur","idPinjaman":"6618345","dpd":17,"bucket":"AdaKami","nominal":500000,"tanggal":"2026-12-23","linkBukti":"https://www.google.com","keterangan":"Parsial","createdAt":"2026-12-23T18:41:19.644Z"}
+{"id":"my0hwtz9g41l3","userId":"174242","nama":"Robby lazuardi","idPinjaman":"613314","dpd":24,"bucket":"AdaKami","nominal":907927,"tanggal":"2026-12-22","linkBukti":"","keterangan":"Lunas diskon","createdAt":"2026-12-23T18:58:14.853Z"}

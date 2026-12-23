@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Report Pembayaran</title>
+
+<!-- Anti-flash theme -->
+<script>
+  (function () {
+    const t = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-bs-theme', t);
+  })();
+</script>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+
+<style>
+  :root {
+    --gr-dark:  #457A4C;
+    --gr-mid:   #64B37C;
+    --gr-light: #93D486;
+    --gr-pale:  #DCEFC4;
+  }
+
+  body { min-height: 100vh; }
+
+  [data-bs-theme="light"] {
+    --bs-primary: #457A4C;
+    --bs-primary-rgb: 69, 122, 76;
+    --bs-link-color: #457A4C;
+    --bs-link-hover-color: #64B37C;
+  }
+  [data-bs-theme="dark"] {
+    --bs-primary: #64B37C;
+    --bs-primary-rgb: 100, 179, 124;
+    --bs-link-color: #93D486;
+    --bs-link-hover-color: #DCEFC4;
+  }
+
+  .btn-primary {
+    --bs-btn-bg: #457A4C;
+    --bs-btn-border-color: #457A4C;
+    --bs-btn-hover-bg: #3a6540;
+    --bs-btn-hover-border-color: #3a6540;
+    --bs-btn-active-bg: #325637;
+    --bs-btn-active-border-color: #325637;
+    --bs-btn-disabled-bg: #457A4C;
+    --bs-btn-disabled-border-color: #457A4C;
+  }
+  [data-bs-theme="dark"] .btn-primary {
+    --bs-btn-color: #0b1a0d;
+    --bs-btn-bg: #64B37C;
+    --bs-btn-border-color: #64B37C;
+    --bs-btn-hover-bg: #93D486;
+    --bs-btn-hover-border-color: #93D486;
+    --bs-btn-hover-color: #0b1a0d;
+    --bs-btn-active-bg: #DCEFC4;
+    --bs-btn-active-border-color: #DCEFC4;
+    --bs-btn-active-color: #0b1a0d;
+  }
+
+  .login-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .login-card { width: 100%; max-width: 400px; }
+
+  .brand-accent { color: #457A4C; }
+  [data-bs-theme="dark"] .brand-accent { color: #93D486; }
+
+  .section-title { font-size: 14px; font-weight: 600; color: #457A4C; margin: 0; }
+  [data-bs-theme="dark"] .section-title { color: #93D486; }
+
+  .table thead th {
+    background: #457A4C;
+    color: #fff;
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: .02em;
+    white-space: nowrap;
+  }
+  [data-bs-theme="dark"] .table thead th { background: #2f5a35; color: #DCEFC4; }
+  .table-wrap { overflow-x: auto; }
+  .table-wrap table { min-width: 1020px; }
+
+  .badge-partial { background: #fef3c7; color: #b45309; }
+  .badge-lunas   { background: #DCEFC4; color: #2f5a35; }
+  .badge-diskon  { background: #e0e7ff; color: #4338ca; }
+  [data-bs-theme="dark"] .badge-partial { background: #78350f; color: #fef3c7; }
+  [data-bs-theme="dark"] .badge-lunas   { background: #2f5a35; color: #DCEFC4; }
+  [data-bs-theme="dark"] .badge-diskon  { background: #3730a3; color: #e0e7ff; }
+
+  /* Fallback untuk keterangan yang tidak dikenal */
+  .badge:not(.badge-partial):not(.badge-lunas):not(.badge-diskon) {
+    background: #e2e8f0;
+    color: #334155;
+  }
+  [data-bs-theme="dark"] .badge:not(.badge-partial):not(.badge-lunas):not(.badge-diskon) {
+    background: #475569;
+    color: #f1f5f9;
+  }
+
+  .dpd-high { color: #dc2626; font-weight: 700; }
+
+  .file-status {
+    font-size: 12.5px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card { border-radius: 12px; }
+  .navbar-brand { font-weight: 700; }
+
+  .action-cell { display: inline-flex; gap: 4px; }
+
+  /* ===== Accordion header form input ===== */
+  .form-accordion-header {
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--bs-border-color);
+    transition: background-color .15s;
+  }
+  .form-accordion-header:hover {
+    background-color: rgba(69, 122, 76, .05);
+  }
+  [data-bs-theme="dark"] .form-accordion-header:hover {
+    background-color: rgba(147, 212, 134, .08);
+  }
+  .form-accordion-header[aria-expanded="false"] {
+    border-bottom: none;
+  }
+  .form-accordion-chevron {
+    transition: transform .2s ease;
+    color: #457A4C;
+    font-size: 1rem;
+  }
+  [data-bs-theme="dark"] .form-accordion-chevron { color: #93D486; }
+  .form-accordion-header[aria-expanded="true"] .form-accordion-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* Pagination warna brand */
+  .pagination .page-link {
+    color: #457A4C;
+  }
+  .pagination .page-item.active .page-link {
+    background-color: #457A4C;
+    border-color: #457A4C;
+    color: #fff;
+  }
+  .pagination .page-link:hover {
+    color: #2f5a35;
+    background-color: #DCEFC4;
+  }
+  [data-bs-theme="dark"] .pagination .page-link {
+    color: #93D486;
+    background-color: #1a1a1a;
+    border-color: #333;
+  }
+  [data-bs-theme="dark"] .pagination .page-item.active .page-link {
+    background-color: #64B37C;
+    border-color: #64B37C;
+    color: #0b1a0d;
+  }
+  [data-bs-theme="dark"] .pagination .page-link:hover {
+    color: #0b1a0d;
+    background-color: #93D486;
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN ================= -->
+<div id="loginScreen" class="login-wrap">
+  <div class="card shadow-sm login-card">
+    <div class="card-body p-4">
+      <h4 class="brand-accent mb-1">
+        <i class="bi bi-shield-lock"></i> Report Pembayaran
+      </h4>
+      <p class="text-body-secondary small mb-4">Silakan login untuk melanjutkan</p>
+      <form id="loginForm">
+        <div class="mb-3">
+          <label for="loginUser" class="form-label">Username</label>
+          <input id="loginUser" type="text" class="form-control" autocomplete="username" required>
+        </div>
+        <div class="mb-3">
+          <label for="loginPass" class="form-label">Password</label>
+          <input id="loginPass" type="password" class="form-control" autocomplete="current-password" required>
+        </div>
+        <div id="loginError" class="text-danger small mb-2" style="min-height:18px"></div>
+        <button type="submit" class="btn btn-primary w-100">Login</button>
+      </form>
+      <p class="text-body-secondary small mt-3 mb-0">
+        Default: <b>admin</b> / <b>admin123</b>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="appScreen" style="display:none">
+
+  <nav class="navbar sticky-top border-bottom bg-body-tertiary">
+    <div class="container-fluid px-3 px-md-4">
+      <span class="navbar-brand brand-accent mb-0">
+        <i class="bi bi-cash-coin"></i> Report Pembayaran
+      </span>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span id="fileStatus" class="file-status badge bg-secondary-subtle text-secondary-emphasis">
+          File belum dipilih
+        </span>
+        <button id="pickFileBtn" class="btn btn-sm btn-outline-secondary" onclick="pickOrCreateFile()">
+          <i class="bi bi-folder2-open"></i> <span class="d-none d-md-inline">Pilih / Buat File</span>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleTheme()" title="Ganti tema" id="themeBtn">
+          <i id="themeIcon" class="bi bi-moon-stars"></i>
+        </button>
+        <button class="btn btn-sm btn-outline-danger" onclick="logout()">
+          <i class="bi bi-box-arrow-right"></i> <span class="d-none d-md-inline">Logout</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-xl py-4">
+
+    <div id="browserWarning" class="alert alert-warning d-none">
+      <i class="bi bi-exclamation-triangle"></i>
+      Browser ini tidak mendukung <b>File System Access API</b>.
+      Gunakan <b>Google Chrome</b> atau <b>Microsoft Edge</b> versi terbaru agar bisa menyimpan ke
+      <code>data_pembayaran.txt</code>.
+    </div>
+
+    <div id="fileHint" class="alert alert-info d-none">
+      <i class="bi bi-info-circle"></i>
+      Klik <b>Pilih / Buat File</b> di kanan atas untuk memilih atau membuat file
+      <code>data_pembayaran.txt</code>. Setelah itu semua data akan otomatis tersimpan.
+    </div>
+
+    <!-- ===== FORM INPUT (ACCORDION / COLLAPSIBLE) ===== -->
+    <div class="card shadow-sm mb-4">
+      <div class="form-accordion-header"
+           data-bs-toggle="collapse"
+           data-bs-target="#inputFormCollapse"
+           aria-expanded="false"
+           aria-controls="inputFormCollapse"
+           role="button">
+        <h6 class="section-title mb-0">
+          <i class="bi bi-pencil-square"></i> Input Pembayaran
+          <span class="text-body-secondary fw-normal small ms-1">— klik untuk buka</span>
+        </h6>
+        <i class="bi bi-chevron-down form-accordion-chevron"></i>
+      </div>
+      <div id="inputFormCollapse" class="collapse">
+        <div class="card-body pt-4">
+          <form id="paymentForm" class="row g-3">
+            <div class="col-lg-4 col-md-6">
+              <label for="userId" class="form-label">User ID</label>
+              <input id="userId" type="text" class="form-control" required>
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="nama" class="form-label">Nama</label>
+              <input id="nama" type="text" class="form-control" required>
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="idPinjaman" class="form-label">ID Pinjaman</label>
+              <input id="idPinjaman" type="text" class="form-control" required>
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="dpd" class="form-label">DPD</label>
+              <input id="dpd" type="number" min="0" step="1" value="0" class="form-control">
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="bucket" class="form-label">Bucket</label>
+              <select id="bucket" class="form-select" required>
+                <option value="">-- Pilih Bucket --</option>
+                <option value="AdaKami">AdaKami</option>
+              </select>
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="nominal" class="form-label">Nominal Bayar</label>
+              <input id="nominal" type="number" min="0" step="any" class="form-control" required>
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="tanggal" class="form-label">Tanggal Bayar</label>
+              <input id="tanggal" type="date" class="form-control" required>
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="linkBukti" class="form-label">
+                Link Bukti Bayar <span class="text-body-secondary fw-normal">(opsional)</span>
+              </label>
+              <input id="linkBukti" type="url" class="form-control" placeholder="https://...">
+            </div>
+            <div class="col-lg-4 col-md-6">
+              <label for="keterangan" class="form-label">Keterangan</label>
+              <select id="keterangan" class="form-select" required>
+                <option value="">-- Pilih --</option>
+                <option value="Parsial">Parsial</option>
+                <option value="Lunas">Lunas</option>
+                <option value="Lunas diskon">Lunas diskon</option>
+              </select>
+            </div>
+            <div class="col-12 d-flex justify-content-end">
+              <button type="submit" class="btn btn-primary">
+                <i class="bi bi-save"></i> Simpan
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== TABEL ===== -->
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <h6 class="section-title"><i class="bi bi-table"></i> Data Pembayaran</h6>
+            <div class="small text-body-secondary mt-1">
+              Total data: <b id="totalData">0</b> &nbsp;|&nbsp;
+              Total nominal: <b id="totalNominal">Rp 0</b>
+            </div>
+          </div>
+          <button class="btn btn-sm btn-outline-primary" onclick="downloadPDF()">
+            <i class="bi bi-file-earmark-pdf"></i> Download PDF
+          </button>
+        </div>
+
+        <!-- ====== FILTER ====== -->
+        <div class="row g-2 mb-3 align-items-end">
+          <div class="col-lg-3 col-md-6">
+            <label for="filterKeterangan" class="form-label small text-body-secondary mb-1">Filter Keterangan</label>
+            <select id="filterKeterangan" class="form-select form-select-sm">
+              <option value="">Semua</option>
+              <option value="Parsial">Parsial</option>
+              <option value="Lunas">Lunas</option>
+              <option value="Lunas diskon">Lunas diskon</option>
+            </select>
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label for="filterTanggalDari" class="form-label small text-body-secondary mb-1">Tanggal Dari</label>
+            <input id="filterTanggalDari" type="date" class="form-control form-control-sm">
+          </div>
+          <div class="col-lg-3 col-md-6">
+            <label for="filterTanggalSampai" class="form-label small text-body-secondary mb-1">Tanggal Sampai</label>
+            <input id="filterTanggalSampai" type="date" class="form-control form-control-sm">
+          </div>
+          <div class="col-lg-3 col-md-6 d-grid">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetFilter()">
+              <i class="bi bi-x-circle"></i> Reset Filter
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>User ID</th>
+                <th>Nama</th>
+                <th>ID Pinjaman</th>
+                <th class="text-center">DPD</th>
+                <th>Bucket</th>
+                <th class="text-end">Nominal</th>
+                <th>Tanggal Bayar</th>
+                <th>Bukti</th>
+                <th>Keterangan</th>
+                <th class="text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
+          <div class="small text-body-secondary" id="pageInfo"></div>
+          <div id="pagination"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================= MODAL EDIT ================= -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title brand-accent">
+          <i class="bi bi-pencil-square"></i> Edit Pembayaran
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="editForm">
+        <div class="modal-body">
+          <input type="hidden" id="editId">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label for="editUserId" class="form-label">User ID</label>
+              <input id="editUserId" type="text" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label for="editNama" class="form-label">Nama</label>
+              <input id="editNama" type="text" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label for="editIdPinjaman" class="form-label">ID Pinjaman</label>
+              <input id="editIdPinjaman" type="text" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label for="editDpd" class="form-label">DPD</label>
+              <input id="editDpd" type="number" min="0" step="1" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label for="editBucket" class="form-label">Bucket</label>
+              <select id="editBucket" class="form-select" required>
+                <option value="">-- Pilih Bucket --</option>
+                <option value="AdaKami">AdaKami</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="editNominal" class="form-label">Nominal Bayar</label>
+              <input id="editNominal" type="number" min="0" step="any" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label for="editTanggal" class="form-label">Tanggal Bayar</label>
+              <input id="editTanggal" type="date" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+              <label for="editLinkBukti" class="form-label">
+                Link Bukti Bayar <span class="text-body-secondary fw-normal">(opsional)</span>
+              </label>
+              <input id="editLinkBukti" type="url" class="form-control" placeholder="https://...">
+            </div>
+            <div class="col-md-6">
+              <label for="editKeterangan" class="form-label">Keterangan</label>
+              <select id="editKeterangan" class="form-select" required>
+                <option value="">-- Pilih --</option>
+                <option value="Parsial">Parsial</option>
+                <option value="Lunas">Lunas</option>
+                <option value="Lunas diskon">Lunas diskon</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg"></i> Simpan Perubahan
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   KONFIGURASI
+   ========================================================= */
+const LOGIN_USER = 'admin';
+const LOGIN_PASS = 'admin123';
+const HAS_FSA = ('showOpenFilePicker' in window) && ('showSaveFilePicker' in window);
+
+const BUCKET_OPTIONS = ['AdaKami'];
+const PAGE_SIZE = 10;
+
+/* =========================================================
+   STATE
+   ========================================================= */
+let fileHandle = null;
+let records = [];
+let currentPage = 1;
+let editModalInstance = null;
+
+let filterKeterangan = '';
+let filterTanggalDari = '';
+let filterTanggalSampai = '';
+
+/* =========================================================
+   THEME
+   ========================================================= */
+function currentTheme() {
+  return document.documentElement.getAttribute('data-bs-theme') || 'light';
+}
+function updateThemeIcon() {
+  const icon = document.getElementById('themeIcon');
+  if (!icon) return;
+  icon.className = currentTheme() === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+}
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-bs-theme', next);
+  localStorage.setItem('theme', next);
+  updateThemeIcon();
+}
+updateThemeIcon();
+
+/* =========================================================
+   LOGIN
+   ========================================================= */
+document.getElementById('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value;
+  if (u === LOGIN_USER && p === LOGIN_PASS) {
+    sessionStorage.setItem('loggedIn', '1');
+    showApp();
+  } else {
+    document.getElementById('loginError').textContent = 'Username atau password salah';
+  }
+});
+
+function logout() {
+  sessionStorage.removeItem('loggedIn');
+  location.reload();
+}
+
+function showApp() {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.getElementById('appScreen').style.display = 'block';
+
+  const t = document.getElementById('tanggal');
+  if (!t.value) t.value = todayStr();
+
+  const bSel = document.getElementById('bucket');
+  bSel.innerHTML = '<option value="">-- Pilih Bucket --</option>' +
+    BUCKET_OPTIONS.map(b => `<option value="${b}">${b}</option>`).join('');
+
+  const eSel = document.getElementById('editBucket');
+  eSel.innerHTML = '<option value="">-- Pilih Bucket --</option>' +
+    BUCKET_OPTIONS.map(b => `<option value="${b}">${b}</option>`).join('');
+
+  if (!HAS_FSA) {
+    document.getElementById('browserWarning').classList.remove('d-none');
+    const btn = document.getElementById('pickFileBtn');
+    btn.disabled = true;
+    btn.style.opacity = '.5';
+  } else {
+    initFileFromStorage();
+  }
+  updateThemeIcon();
+}
+
+/* =========================================================
+   INDEXEDDB
+   ========================================================= */
+const DB_NAME = 'pembayaranDB';
+const STORE_NAME = 'handles';
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+        req.result.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function saveHandleToDB(handle) {
+  try {
+    const db = await openDB();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(handle, 'dataFile');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch (e) { console.warn('Gagal simpan handle:', e); }
+}
+async function loadHandleFromDB() {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get('dataFile');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) { console.warn('Gagal load handle:', e); return null; }
+}
+
+/* =========================================================
+   FILE SYSTEM ACCESS
+   ========================================================= */
+async function ensurePermission(handle) {
+  const opts = { mode: 'readwrite' };
+  if (await handle.queryPermission(opts) === 'granted') return true;
+  if (await handle.requestPermission(opts) === 'granted') return true;
+  return false;
+}
+
+async function readRecords() {
+  if (!fileHandle) return [];
+  const file = await fileHandle.getFile();
+  const text = await file.text();
+  if (!text.trim()) return [];
+  return text.split('\n').filter(Boolean).map(line => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter(Boolean);
+}
+
+async function writeRecords(list) {
+  if (!fileHandle) throw new Error('File belum dipilih');
+  const content = list.map(r => JSON.stringify(r)).join('\n');
+  const writable = await fileHandle.createWritable();
+  await writable.write(content ? content + '\n' : '');
+  await writable.close();
+}
+
+async function bindFile(handle) {
+  const ok = await ensurePermission(handle);
+  if (!ok) {
+    alert('Izin akses file ditolak. Tidak bisa membaca/menulis file.');
+    return;
+  }
+  fileHandle = handle;
+  await saveHandleToDB(handle);
+  records = await readRecords();
+  currentPage = 1;
+  renderTable();
+  updateFileStatus();
+}
+
+async function initFileFromStorage() {
+  const handle = await loadHandleFromDB();
+  if (!handle) { updateFileStatus(); return; }
+  fileHandle = handle;
+  try {
+    const perm = await handle.queryPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      records = await readRecords();
+      currentPage = 1;
+      renderTable();
+    }
+  } catch (e) { console.warn(e); }
+  updateFileStatus();
+}
+
+async function pickOrCreateFile() {
+  if (!HAS_FSA) return;
+
+  if (fileHandle) {
+    try {
+      const ok = await ensurePermission(fileHandle);
+      if (ok) {
+        records = await readRecords();
+        currentPage = 1;
+        renderTable();
+        updateFileStatus();
+        return;
+      }
+    } catch (e) { console.warn(e); }
+  }
+
+  let handle = null;
+  try {
+    const [h] = await window.showOpenFilePicker({
+      types: [{ description: 'File teks', accept: { 'text/plain': ['.txt'] } }],
+      multiple: false
+    });
+    handle = h;
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      console.error(err);
+      alert('Gagal memilih file: ' + err.message);
+      return;
+    }
+  }
+
+  if (!handle) {
+    if (!confirm('Tidak memilih file.\nBuat file baru "data_pembayaran.txt"?')) return;
+    try {
+      handle = await window.showSaveFilePicker({
+        suggestedName: 'data_pembayaran.txt',
+        types: [{ description: 'File teks', accept: { 'text/plain': ['.txt'] } }]
+      });
+    } catch (err) {
+      if (err.name !== 'AbortError') console.error(err);
+      return;
+    }
+  }
+
+  if (handle) await bindFile(handle);
+}
+
+function updateFileStatus() {
+  const el = document.getElementById('fileStatus');
+  const hint = document.getElementById('fileHint');
+  el.className = 'file-status badge';
+  el.innerHTML = '';
+
+  if (!HAS_FSA) {
+    el.textContent = 'Browser tidak didukung';
+    el.classList.add('bg-danger-subtle', 'text-danger-emphasis');
+    hint.classList.add('d-none');
+    return;
+  }
+  if (!fileHandle) {
+    el.textContent = 'File belum dipilih';
+    el.classList.add('bg-secondary-subtle', 'text-secondary-emphasis');
+    hint.classList.remove('d-none');
+    return;
+  }
+  fileHandle.queryPermission({ mode: 'readwrite' }).then(perm => {
+    if (perm === 'granted') {
+      el.innerHTML = `<i class="bi bi-file-earmark-check"></i> ${esc(fileHandle.name)}`;
+      el.classList.add('bg-success-subtle', 'text-success-emphasis');
+    } else {
+      el.textContent = `${fileHandle.name} — perlu izin`;
+      el.classList.add('bg-warning-subtle', 'text-warning-emphasis');
+    }
+    hint.classList.add('d-none');
+  });
+}
+
+/* =========================================================
+   HELPERS
+   ========================================================= */
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+function fmtNominal(n) {
+  return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+}
+function fmtTanggal(t) {
+  if (!t) return '-';
+  const [y, m, d] = t.split('-');
+  return `${d}/${m}/${y}`;
+}
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+function safeLink(url) {
+  return /^https?:\/\//i.test(url || '') ? url : null;
+}
+function badge(k) {
+  const map = { 'Parsial': 'partial', 'Lunas': 'lunas', 'Lunas diskon': 'diskon' };
+  const cls = map[k] ? 'badge-' + map[k] : '';
+  return `<span class="badge ${cls}">${esc(k)}</span>`;
+}
+
+/* =========================================================
+   FILTER + RENDER TABEL
+   ========================================================= */
+function getFilteredSorted() {
+  const filtered = records.filter(r => {
+    if (filterKeterangan && r.keterangan !== filterKeterangan) return false;
+    if (filterTanggalDari && (!r.tanggal || r.tanggal < filterTanggalDari)) return false;
+    if (filterTanggalSampai && (!r.tanggal || r.tanggal > filterTanggalSampai)) return false;
+    return true;
+  });
+  return filtered.sort((a, b) =>
+    new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+  );
+}
+
+function isFilterActive() {
+  return !!(filterKeterangan || filterTanggalDari || filterTanggalSampai);
+}
+
+function renderTable() {
+  const tbody = document.getElementById('tbody');
+  const paginationEl = document.getElementById('pagination');
+  const pageInfoEl = document.getElementById('pageInfo');
+
+  const filtered = getFilteredSorted();
+  const totalAll = records.length;
+  const filtered_ = isFilterActive();
+
+  if (!filtered.length) {
+    const emptyMsg = records.length
+      ? 'Tidak ada data yang cocok dengan filter'
+      : 'Belum ada data pembayaran';
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center text-body-secondary py-4">${emptyMsg}</td></tr>`;
+    document.getElementById('totalData').textContent = '0';
+    document.getElementById('totalNominal').textContent = fmtNominal(0);
+    paginationEl.innerHTML = '';
+    pageInfoEl.textContent = filtered_
+      ? `0 dari ${totalAll} data (terfilter)`
+      : '';
+    return;
+  }
+
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const start = (currentPage - 1) * PAGE_SIZE;
+  const pageRecords = filtered.slice(start, start + PAGE_SIZE);
+
+  tbody.innerHTML = pageRecords.map(r => {
+    const link = safeLink(r.linkBukti);
+    const bukti = link
+      ? `<a href="${esc(link)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary py-0 px-2">
+           <i class="bi bi-box-arrow-up-right"></i> Lihat
+         </a>`
+      : '<span class="text-body-secondary">-</span>';
+    const dpd = Number(r.dpd || 0);
+    const dpdHtml = dpd > 0 ? `<span class="dpd-high">${dpd}</span>` : dpd;
+
+    return `
+      <tr>
+        <td>${esc(r.userId)}</td>
+        <td>${esc(r.nama)}</td>
+        <td>${esc(r.idPinjaman)}</td>
+        <td class="text-center">${dpdHtml}</td>
+        <td>${esc(r.bucket)}</td>
+        <td class="text-end">${fmtNominal(r.nominal)}</td>
+        <td>${fmtTanggal(r.tanggal)}</td>
+        <td>${bukti}</td>
+        <td>${badge(r.keterangan)}</td>
+        <td class="text-center">
+          <div class="action-cell">
+            <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick="openEditModal('${esc(r.id)}')" title="Edit">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="hapus('${esc(r.id)}')" title="Hapus">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+
+  const total = filtered.reduce((s, r) => s + Number(r.nominal || 0), 0);
+  document.getElementById('totalData').textContent = filtered.length;
+  document.getElementById('totalNominal').textContent = fmtNominal(total);
+
+  const from = start + 1;
+  const to = start + pageRecords.length;
+  pageInfoEl.textContent = filtered_
+    ? `Menampilkan ${from}–${to} dari ${filtered.length} data (terfilter dari ${totalAll} total)`
+    : `Menampilkan ${from}–${to} dari ${filtered.length} data`;
+
+  renderPagination(totalPages);
+}
+
+function renderPagination(totalPages) {
+  const paginationEl = document.getElementById('pagination');
+  if (totalPages <= 1) {
+    paginationEl.innerHTML = '';
+    return;
+  }
+
+  let items = '';
+  items += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+    <button class="page-link" onclick="goToPage(${currentPage - 1})">&laquo;</button>
+  </li>`;
+
+  for (let i = 1; i <= totalPages; i++) {
+    items += `<li class="page-item ${i === currentPage ? 'active' : ''}">
+      <button class="page-link" onclick="goToPage(${i})">${i}</button>
+    </li>`;
+  }
+
+  items += `<li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
+    <button class="page-link" onclick="goToPage(${currentPage + 1})">&raquo;</button>
+  </li>`;
+
+  paginationEl.innerHTML = `<ul class="pagination pagination-sm mb-0 flex-wrap justify-content-end">${items}</ul>`;
+}
+
+function goToPage(p) {
+  currentPage = p;
+  renderTable();
+  const table = document.querySelector('.table-wrap');
+  if (table) table.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* =========================================================
+   FILTER LISTENERS
+   ========================================================= */
+['filterKeterangan', 'filterTanggalDari', 'filterTanggalSampai'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    filterKeterangan = document.getElementById('filterKeterangan').value;
+    filterTanggalDari = document.getElementById('filterTanggalDari').value;
+    filterTanggalSampai = document.getElementById('filterTanggalSampai').value;
+    currentPage = 1;
+    renderTable();
+  });
+});
+
+function resetFilter() {
+  document.getElementById('filterKeterangan').value = '';
+  document.getElementById('filterTanggalDari').value = '';
+  document.getElementById('filterTanggalSampai').value = '';
+  filterKeterangan = '';
+  filterTanggalDari = '';
+  filterTanggalSampai = '';
+  currentPage = 1;
+  renderTable();
+}
+
+/* =========================================================
+   SIMPAN (BARU)
+   ========================================================= */
+document.getElementById('paymentForm').addEventListener('submit', async e => {
+  e.preventDefault();
+
+  if (!HAS_FSA) { alert('Browser tidak mendukung. Gunakan Chrome atau Edge.'); return; }
+  if (!fileHandle) { alert('Silakan pilih / buat file data_pembayaran.txt terlebih dahulu.'); return; }
+
+  const ok = await ensurePermission(fileHandle);
+  if (!ok) { alert('Izin akses file ditolak.'); return; }
+
+  const record = {
+    id: generateId(),
+    userId: document.getElementById('userId').value.trim(),
+    nama: document.getElementById('nama').value.trim(),
+    idPinjaman: document.getElementById('idPinjaman').value.trim(),
+    dpd: Number(document.getElementById('dpd').value) || 0,
+    bucket: document.getElementById('bucket').value,
+    nominal: Number(document.getElementById('nominal').value),
+    tanggal: document.getElementById('tanggal').value,
+    linkBukti: document.getElementById('linkBukti').value.trim(),
+    keterangan: document.getElementById('keterangan').value,
+    createdAt: new Date().toISOString()
+  };
+
+  try {
+    const fresh = await readRecords();
+    fresh.push(record);
+    await writeRecords(fresh);
+    records = fresh;
+    currentPage = 1;
+    renderTable();
+
+    e.target.reset();
+    document.getElementById('dpd').value = 0;
+    document.getElementById('tanggal').value = todayStr();
+    updateFileStatus();
+  } catch (err) {
+    console.error(err);
+    alert('Gagal menyimpan: ' + err.message);
+  }
+});
+
+/* =========================================================
+   EDIT (MODAL)
+   ========================================================= */
+function getEditModal() {
+  if (!editModalInstance) {
+    editModalInstance = bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal'));
+  }
+  return editModalInstance;
+}
+
+function openEditModal(id) {
+  const rec = records.find(r => r.id === id);
+  if (!rec) { alert('Data tidak ditemukan'); return; }
+
+  document.getElementById('editId').value = rec.id;
+  document.getElementById('editUserId').value = rec.userId || '';
+  document.getElementById('editNama').value = rec.nama || '';
+  document.getElementById('editIdPinjaman').value = rec.idPinjaman || '';
+  document.getElementById('editDpd').value = rec.dpd || 0;
+  document.getElementById('editBucket').value = rec.bucket || '';
+  document.getElementById('editNominal').value = rec.nominal || 0;
+  document.getElementById('editTanggal').value = rec.tanggal || '';
+  document.getElementById('editLinkBukti').value = rec.linkBukti || '';
+  document.getElementById('editKeterangan').value = rec.keterangan || '';
+
+  getEditModal().show();
+}
+
+document.getElementById('editForm').addEventListener('submit', async e => {
+  e.preventDefault();
+
+  const id = document.getElementById('editId').value;
+  if (!id) return;
+
+  if (!fileHandle) { alert('File belum dipilih'); return; }
+
+  const ok = await ensurePermission(fileHandle);
+  if (!ok) { alert('Izin akses file ditolak'); return; }
+
+  const updated = {
+    userId: document.getElementById('editUserId').value.trim(),
+    nama: document.getElementById('editNama').value.trim(),
+    idPinjaman: document.getElementById('editIdPinjaman').value.trim(),
+    dpd: Number(document.getElementById('editDpd').value) || 0,
+    bucket: document.getElementById('editBucket').value,
+    nominal: Number(document.getElementById('editNominal').value),
+    tanggal: document.getElementById('editTanggal').value,
+    linkBukti: document.getElementById('editLinkBukti').value.trim(),
+    keterangan: document.getElementById('editKeterangan').value
+  };
+
+  try {
+    const fresh = await readRecords();
+    const idx = fresh.findIndex(r => r.id === id);
+    if (idx === -1) { alert('Data tidak ditemukan di file'); return; }
+
+    fresh[idx] = { ...fresh[idx], ...updated };
+    await writeRecords(fresh);
+    records = fresh;
+    renderTable();
+    getEditModal().hide();
+  } catch (err) {
+    console.error(err);
+    alert('Gagal menyimpan perubahan: ' + err.message);
+  }
+});
+
+/* =========================================================
+   HAPUS
+   ========================================================= */
+async function hapus(id) {
+  if (!fileHandle) { alert('File belum dipilih'); return; }
+  if (!confirm('Hapus data ini?')) return;
+
+  const ok = await ensurePermission(fileHandle);
+  if (!ok) { alert('Izin akses file ditolak'); return; }
+
+  try {
+    const fresh = await readRecords();
+    const filtered = fresh.filter(r => r.id !== id);
+    await writeRecords(filtered);
+    records = filtered;
+    renderTable();
+  } catch (err) {
+    alert('Gagal menghapus: ' + err.message);
+  }
+}
+
+/* =========================================================
+   DOWNLOAD PDF (ikut filter + link bukti bisa diklik)
+   ========================================================= */
+function downloadPDF() {
+  const filtered = getFilteredSorted();
+  if (!filtered.length) { alert('Tidak ada data untuk di-download'); return; }
+  if (!window.jspdf || !window.jspdf.jsPDF) {
+    alert('Library PDF belum siap, coba refresh halaman.');
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+
+  const sorted = filtered;
+  const total = filtered.reduce((s, r) => s + Number(r.nominal || 0), 0);
+
+  // Header
+  doc.setFontSize(15);
+  doc.setTextColor(69, 122, 76);
+  doc.text('Report Pembayaran', 40, 40);
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 100, 100);
+  const now = new Date().toLocaleString('id-ID', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  });
+  doc.text(`Dicetak: ${now}`, 40, 56);
+
+  const filterNote = isFilterActive()
+    ? ` (terfilter dari ${records.length} total)`
+    : '';
+  doc.text(`Total data: ${filtered.length}${filterNote}   |   Total nominal: ${fmtNominal(total)}`, 40, 68);
+
+  // Tabel — ada kolom "Bukti Bayar"
+  const head = [[
+    'No', 'User ID', 'Nama', 'ID Pinjaman', 'DPD', 'Bucket',
+    'Nominal', 'Tanggal Bayar', 'Keterangan', 'Bukti Bayar'
+  ]];
+
+  const body = sorted.map((r, i) => [
+    i + 1,
+    r.userId || '-',
+    r.nama || '-',
+    r.idPinjaman || '-',
+    String(r.dpd || 0),
+    r.bucket || '-',
+    'Rp ' + Number(r.nominal || 0).toLocaleString('id-ID'),
+    fmtTanggal(r.tanggal),
+    r.keterangan || '-',
+    safeLink(r.linkBukti) ? 'Lihat Bukti' : '-'
+  ]);
+
+  body.push(['', '', '', '', '', 'TOTAL', fmtNominal(total), '', '', '']);
+
+  doc.autoTable({
+    head, body,
+    startY: 82,
+    styles: { fontSize: 8.5, cellPadding: 5, valign: 'middle', overflow: 'linebreak' },
+    headStyles: { fillColor: [69, 122, 76], textColor: 255, fontStyle: 'bold' },
+    alternateRowStyles: { fillColor: [220, 239, 196] },
+    columnStyles: {
+      0: { halign: 'center', cellWidth: 26 },
+      4: { halign: 'center', cellWidth: 38 },
+      6: { halign: 'right', cellWidth: 80 },
+      9: { halign: 'center', cellWidth: 70 }
+    },
+    didParseCell: (data) => {
+      // Styling baris TOTAL
+      if (data.section === 'body' && data.row.index === body.length - 1) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.fillColor = [220, 239, 196];
+        data.cell.styles.textColor = [47, 90, 53];
+      }
+      // Styling sel link (biru + bold biar keliatan kayak link)
+      if (data.section === 'body'
+          && data.column.index === 9
+          && data.row.index < sorted.length) {
+        const row = sorted[data.row.index];
+        if (row && safeLink(row.linkBukti)) {
+          data.cell.styles.textColor = [21, 101, 192];
+          data.cell.styles.fontStyle = 'bold';
+        }
+      }
+    },
+    didDrawCell: (data) => {
+      // Bikin area klik di kolom Bukti Bayar
+      if (data.section === 'body'
+          && data.column.index === 9
+          && data.row.index < sorted.length) {
+        const row = sorted[data.row.index];
+        const link = safeLink(row && row.linkBukti);
+        if (link) {
+          const { x, y, width, height } = data.cell;
+          doc.link(x, y, width, height, { url: link });
+        }
+      }
+    }
+  });
+
+  doc.save(`report_pembayaran_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+if (sessionStorage.getItem('loggedIn') === '1') showApp();
+</script>
+</body>
+</html>
