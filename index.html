@@ -99,7 +99,7 @@
   [data-bs-theme="dark"] .badge-lunas   { background: #2f5a35; color: #DCEFC4; }
   [data-bs-theme="dark"] .badge-diskon  { background: #3730a3; color: #e0e7ff; }
 
-  /* Fallback untuk keterangan yang tidak dikenal */
+  /* Fallback keterangan tak dikenal */
   .badge:not(.badge-partial):not(.badge-lunas):not(.badge-diskon) {
     background: #e2e8f0;
     color: #334155;
@@ -118,7 +118,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    max-width: 220px;
+    max-width: 260px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -129,7 +129,7 @@
 
   .action-cell { display: inline-flex; gap: 4px; }
 
-  /* ===== Accordion header form input ===== */
+  /* Accordion header form input */
   .form-accordion-header {
     cursor: pointer;
     user-select: none;
@@ -160,9 +160,7 @@
   }
 
   /* Pagination warna brand */
-  .pagination .page-link {
-    color: #457A4C;
-  }
+  .pagination .page-link { color: #457A4C; }
   .pagination .page-item.active .page-link {
     background-color: #457A4C;
     border-color: #457A4C;
@@ -227,10 +225,13 @@
       </span>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <span id="fileStatus" class="file-status badge bg-secondary-subtle text-secondary-emphasis">
-          File belum dipilih
+          Memuat...
         </span>
         <button id="pickFileBtn" class="btn btn-sm btn-outline-secondary" onclick="pickOrCreateFile()">
           <i class="bi bi-folder2-open"></i> <span class="d-none d-md-inline">Pilih / Buat File</span>
+        </button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="reloadFromDisk()" title="Muat ulang dari file">
+          <i class="bi bi-arrow-clockwise"></i>
         </button>
         <button class="btn btn-sm btn-outline-secondary" onclick="toggleTheme()" title="Ganti tema" id="themeBtn">
           <i id="themeIcon" class="bi bi-moon-stars"></i>
@@ -257,7 +258,7 @@
       <code>data_pembayaran.txt</code>. Setelah itu semua data akan otomatis tersimpan.
     </div>
 
-    <!-- ===== FORM INPUT (ACCORDION / COLLAPSIBLE) ===== -->
+    <!-- ===== FORM INPUT (ACCORDION) ===== -->
     <div class="card shadow-sm mb-4">
       <div class="form-accordion-header"
            data-bs-toggle="collapse"
@@ -346,7 +347,7 @@
           </button>
         </div>
 
-        <!-- ====== FILTER ====== -->
+        <!-- FILTER -->
         <div class="row g-2 mb-3 align-items-end">
           <div class="col-lg-3 col-md-6">
             <label for="filterKeterangan" class="form-label small text-body-secondary mb-1">Filter Keterangan</label>
@@ -494,6 +495,7 @@ let fileHandle = null;
 let records = [];
 let currentPage = 1;
 let editModalInstance = null;
+let dataSource = 'none'; // 'repo' | 'local' | 'none'
 
 let filterKeterangan = '';
 let filterTanggalDari = '';
@@ -558,9 +560,9 @@ function showApp() {
     const btn = document.getElementById('pickFileBtn');
     btn.disabled = true;
     btn.style.opacity = '.5';
-  } else {
-    initFileFromStorage();
   }
+
+  autoLoadOnStartup();
   updateThemeIcon();
 }
 
@@ -606,6 +608,111 @@ async function loadHandleFromDB() {
 }
 
 /* =========================================================
+   PARSING
+   ========================================================= */
+function parseRecordsText(text) {
+  if (!text || !text.trim()) return [];
+  return text.split('\n').filter(Boolean).map(line => {
+    try { return JSON.parse(line); } catch { return null; }
+  }).filter(Boolean);
+}
+
+/* =========================================================
+   AUTO-LOAD saat halaman dibuka
+   Prioritas:
+     1. File handle IndexedDB (hanya kalau permission 'granted')
+     2. fetch('./data_pembayaran.txt') — jalan di http(s):// (GitHub Pages ✅)
+     3. Fallback: pesan "file belum dipilih"
+   ========================================================= */
+async function autoLoadOnStartup() {
+  const el = document.getElementById('fileStatus');
+  el.textContent = 'Memuat...';
+  el.className = 'file-status badge bg-secondary-subtle text-secondary-emphasis';
+
+  // --- Prioritas 1: handle lokal dari IndexedDB (harus granted) ---
+  try {
+    const handle = await loadHandleFromDB();
+    if (handle) {
+      const perm = await handle.queryPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        fileHandle = handle;
+        records = await readRecords();
+        dataSource = 'local';
+        console.log('[Auto-load] ✅ Loaded dari file lokal:', fileHandle.name, '→', records.length, 'records');
+        currentPage = 1;
+        renderTable();
+        updateFileStatus();
+        return;
+      }
+      console.log('[Auto-load] Handle lokal ada tapi permission belum granted, skip ke fetch repo');
+    }
+  } catch (e) {
+    console.log('[Auto-load] Handle skip:', e.message);
+  }
+
+  // --- Prioritas 2: fetch dari repo/server ---
+  try {
+    const url = './data_pembayaran.txt?t=' + Date.now();
+    console.log('[Auto-load] Fetch:', url);
+    const res = await fetch(url, { cache: 'no-store' });
+    if (res.ok) {
+      const text = await res.text();
+      records = parseRecordsText(text);
+      dataSource = 'repo';
+      console.log('[Auto-load] ✅ Loaded dari repo:', records.length, 'records');
+      currentPage = 1;
+      renderTable();
+      updateFileStatus();
+      return;
+    } else {
+      console.log('[Auto-load] ❌ Fetch gagal, HTTP', res.status, '— file mungkin tidak ada di repo');
+    }
+  } catch (e) {
+    console.log('[Auto-load] ❌ Fetch error:', e.message, '— kalau buka via file://, ini normal');
+  }
+
+  // --- Prioritas 3: tidak ada data ---
+  dataSource = 'none';
+  currentPage = 1;
+  renderTable();
+  updateFileStatus();
+}
+
+/* =========================================================
+   MANUAL RELOAD
+   ========================================================= */
+async function reloadFromDisk() {
+  if (dataSource === 'local' && fileHandle) {
+    try {
+      const perm = await fileHandle.queryPermission({ mode: 'readwrite' });
+      if (perm === 'granted') {
+        records = await readRecords();
+        currentPage = 1;
+        renderTable();
+        updateFileStatus();
+        return;
+      }
+    } catch (e) { console.warn(e); }
+  }
+  // Coba fetch dari repo
+  try {
+    const res = await fetch('./data_pembayaran.txt?t=' + Date.now(), { cache: 'no-store' });
+    if (res.ok) {
+      const text = await res.text();
+      records = parseRecordsText(text);
+      dataSource = 'repo';
+      currentPage = 1;
+      renderTable();
+      updateFileStatus();
+      return;
+    }
+  } catch (e) {
+    console.log('Reload via fetch failed:', e.message);
+  }
+  alert('Tidak bisa memuat ulang. Coba klik "Pilih / Buat File" dulu.');
+}
+
+/* =========================================================
    FILE SYSTEM ACCESS
    ========================================================= */
 async function ensurePermission(handle) {
@@ -619,10 +726,7 @@ async function readRecords() {
   if (!fileHandle) return [];
   const file = await fileHandle.getFile();
   const text = await file.text();
-  if (!text.trim()) return [];
-  return text.split('\n').filter(Boolean).map(line => {
-    try { return JSON.parse(line); } catch { return null; }
-  }).filter(Boolean);
+  return parseRecordsText(text);
 }
 
 async function writeRecords(list) {
@@ -640,25 +744,11 @@ async function bindFile(handle) {
     return;
   }
   fileHandle = handle;
+  dataSource = 'local';
   await saveHandleToDB(handle);
   records = await readRecords();
   currentPage = 1;
   renderTable();
-  updateFileStatus();
-}
-
-async function initFileFromStorage() {
-  const handle = await loadHandleFromDB();
-  if (!handle) { updateFileStatus(); return; }
-  fileHandle = handle;
-  try {
-    const perm = await handle.queryPermission({ mode: 'readwrite' });
-    if (perm === 'granted') {
-      records = await readRecords();
-      currentPage = 1;
-      renderTable();
-    }
-  } catch (e) { console.warn(e); }
   updateFileStatus();
 }
 
@@ -670,6 +760,7 @@ async function pickOrCreateFile() {
       const ok = await ensurePermission(fileHandle);
       if (ok) {
         records = await readRecords();
+        dataSource = 'local';
         currentPage = 1;
         renderTable();
         updateFileStatus();
@@ -682,7 +773,8 @@ async function pickOrCreateFile() {
   try {
     const [h] = await window.showOpenFilePicker({
       types: [{ description: 'File teks', accept: { 'text/plain': ['.txt'] } }],
-      multiple: false
+      multiple: false,
+      startIn: 'documents'
     });
     handle = h;
   } catch (err) {
@@ -709,6 +801,9 @@ async function pickOrCreateFile() {
   if (handle) await bindFile(handle);
 }
 
+/* =========================================================
+   STATUS BADGE
+   ========================================================= */
 function updateFileStatus() {
   const el = document.getElementById('fileStatus');
   const hint = document.getElementById('fileHint');
@@ -721,22 +816,33 @@ function updateFileStatus() {
     hint.classList.add('d-none');
     return;
   }
-  if (!fileHandle) {
-    el.textContent = 'File belum dipilih';
-    el.classList.add('bg-secondary-subtle', 'text-secondary-emphasis');
+
+  if (dataSource === 'local' && fileHandle) {
+    fileHandle.queryPermission({ mode: 'readwrite' }).then(perm => {
+      if (perm === 'granted') {
+        el.innerHTML = `<i class="bi bi-file-earmark-check"></i> ${esc(fileHandle.name)}`;
+        el.classList.add('bg-success-subtle', 'text-success-emphasis');
+      } else {
+        el.innerHTML = `${esc(fileHandle.name)} — perlu izin`;
+        el.classList.add('bg-warning-subtle', 'text-warning-emphasis');
+      }
+      hint.classList.add('d-none');
+    });
+    return;
+  }
+
+  if (dataSource === 'repo') {
+    el.innerHTML = `<i class="bi bi-cloud-check"></i> Repo (read-only)`;
+    el.classList.add('bg-info-subtle', 'text-info-emphasis');
+    hint.innerHTML = '<i class="bi bi-info-circle"></i> Data loaded dari <code>data_pembayaran.txt</code> di repo (read-only). Untuk simpan/edit/hapus, klik <b>Pilih / Buat File</b> dan pilih file lokal.';
     hint.classList.remove('d-none');
     return;
   }
-  fileHandle.queryPermission({ mode: 'readwrite' }).then(perm => {
-    if (perm === 'granted') {
-      el.innerHTML = `<i class="bi bi-file-earmark-check"></i> ${esc(fileHandle.name)}`;
-      el.classList.add('bg-success-subtle', 'text-success-emphasis');
-    } else {
-      el.textContent = `${fileHandle.name} — perlu izin`;
-      el.classList.add('bg-warning-subtle', 'text-warning-emphasis');
-    }
-    hint.classList.add('d-none');
-  });
+
+  el.textContent = 'File belum dipilih';
+  el.classList.add('bg-secondary-subtle', 'text-secondary-emphasis');
+  hint.innerHTML = '<i class="bi bi-info-circle"></i> Tidak ada data. Klik <b>Pilih / Buat File</b> di kanan atas.<br><small>Atau pastikan <code>data_pembayaran.txt</code> ada di repo (sejajar dengan <code>index.html</code>).</small>';
+  hint.classList.remove('d-none');
 }
 
 /* =========================================================
@@ -929,7 +1035,10 @@ document.getElementById('paymentForm').addEventListener('submit', async e => {
   e.preventDefault();
 
   if (!HAS_FSA) { alert('Browser tidak mendukung. Gunakan Chrome atau Edge.'); return; }
-  if (!fileHandle) { alert('Silakan pilih / buat file data_pembayaran.txt terlebih dahulu.'); return; }
+  if (!fileHandle) {
+    alert('Data saat ini read-only (auto-loaded).\nKlik tombol "Pilih / Buat File" di kanan atas untuk mengaktifkan simpan/edit.');
+    return;
+  }
 
   const ok = await ensurePermission(fileHandle);
   if (!ok) { alert('Izin akses file ditolak.'); return; }
@@ -979,6 +1088,11 @@ function getEditModal() {
 function openEditModal(id) {
   const rec = records.find(r => r.id === id);
   if (!rec) { alert('Data tidak ditemukan'); return; }
+
+  if (!fileHandle) {
+    alert('Data saat ini read-only (auto-loaded).\nKlik tombol "Pilih / Buat File" di kanan atas untuk mengaktifkan edit.');
+    return;
+  }
 
   document.getElementById('editId').value = rec.id;
   document.getElementById('editUserId').value = rec.userId || '';
@@ -1037,7 +1151,10 @@ document.getElementById('editForm').addEventListener('submit', async e => {
    HAPUS
    ========================================================= */
 async function hapus(id) {
-  if (!fileHandle) { alert('File belum dipilih'); return; }
+  if (!fileHandle) {
+    alert('Data saat ini read-only (auto-loaded).\nKlik tombol "Pilih / Buat File" di kanan atas untuk mengaktifkan hapus.');
+    return;
+  }
   if (!confirm('Hapus data ini?')) return;
 
   const ok = await ensurePermission(fileHandle);
@@ -1071,7 +1188,6 @@ function downloadPDF() {
   const sorted = filtered;
   const total = filtered.reduce((s, r) => s + Number(r.nominal || 0), 0);
 
-  // Header
   doc.setFontSize(15);
   doc.setTextColor(69, 122, 76);
   doc.text('Report Pembayaran', 40, 40);
@@ -1089,7 +1205,6 @@ function downloadPDF() {
     : '';
   doc.text(`Total data: ${filtered.length}${filterNote}   |   Total nominal: ${fmtNominal(total)}`, 40, 68);
 
-  // Tabel — ada kolom "Bukti Bayar"
   const head = [[
     'No', 'User ID', 'Nama', 'ID Pinjaman', 'DPD', 'Bucket',
     'Nominal', 'Tanggal Bayar', 'Keterangan', 'Bukti Bayar'
@@ -1123,13 +1238,11 @@ function downloadPDF() {
       9: { halign: 'center', cellWidth: 70 }
     },
     didParseCell: (data) => {
-      // Styling baris TOTAL
       if (data.section === 'body' && data.row.index === body.length - 1) {
         data.cell.styles.fontStyle = 'bold';
         data.cell.styles.fillColor = [220, 239, 196];
         data.cell.styles.textColor = [47, 90, 53];
       }
-      // Styling sel link (biru + bold biar keliatan kayak link)
       if (data.section === 'body'
           && data.column.index === 9
           && data.row.index < sorted.length) {
@@ -1141,7 +1254,6 @@ function downloadPDF() {
       }
     },
     didDrawCell: (data) => {
-      // Bikin area klik di kolom Bukti Bayar
       if (data.section === 'body'
           && data.column.index === 9
           && data.row.index < sorted.length) {
